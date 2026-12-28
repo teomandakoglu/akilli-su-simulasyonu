@@ -5,6 +5,10 @@ ve sensörler sanaldır; gerçek kart olmadan sistem denenebilir.
 
 ![Simülasyon ekranı](ekran.png)
 
+**In English:** a browser simulation of a system that detects water leaks and stops the pump. Install Python 3.10 or
+newer, choose **Code > Download ZIP**, unpack it and double-click `Baslat.bat` (Windows) or `Baslat.command` (Mac).
+The page has an **English** button.
+
 ## Neler yapar?
 
 - Musluğu ve kaçağı açıp kapatır, akış, basınç ve depo ağırlığını canlı gösterir.
@@ -16,19 +20,28 @@ ve sensörler sanaldır; gerçek kart olmadan sistem denenebilir.
 
 ## Çalıştırma
 
-Python 3 gerekir.
+1. Bilgisayarda [Python](https://www.python.org/downloads/) 3.10 veya üstü olsun.
+2. Bu sayfada yeşil **Code** düğmesi, sonra **Download ZIP**. İnen dosyayı aç.
+3. **Windows:** `Baslat.bat` dosyasına çift tıkla. **Mac:** `Baslat.command` dosyasına çift tıkla.
 
-**Mac:** `Baslat.command` dosyasına çift tıkla. İlk açılışta gerekli paketleri kurar.
+İlk açılışta gerekli paketler kurulur (internet gerekir). Tarayıcı kendiliğinden açılır; açılmazsa
+http://localhost:5070/duzenek adresine git. Hesap veya şifre gerekmez.
 
-**Elle:**
+Çift tıklama çalışmazsa klasörde bir terminal aç:
 
 ```bash
+# Mac / Linux
 python3 -m venv .venv
 ./.venv/bin/pip install -r sunucu/requirements.txt
 ./.venv/bin/python demo.py
 ```
 
-Sonra http://localhost:5070/duzenek adresini aç.
+```bat
+:: Windows
+py -3 -m venv .venv
+.venv\Scripts\python -m pip install -r sunucu\requirements.txt
+.venv\Scripts\python demo.py
+```
 
 ## Kısa gösteri
 

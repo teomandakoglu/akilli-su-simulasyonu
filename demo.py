@@ -52,7 +52,7 @@ LCD_ALARMS = {
 
 sys.dont_write_bytecode = True
 sys.path[:0] = [str(TEAM), str(TEAM / "tools"), str(HERE)]
-_tmp = tempfile.TemporaryDirectory(prefix="sanal_duzenek_")
+_tmp = tempfile.TemporaryDirectory(prefix="sanal_duzenek_", ignore_cleanup_errors=True)   # Windows: file still open at exit
 os.environ.update(DATABASE_URL=f"sqlite:///{_tmp.name}/demo.sqlite", MAIL_ENABLED="false",
                   SECRET_KEY=secrets.token_hex(32), JWT_SECRET_KEY=secrets.token_hex(32),
                   JWT_EXPIRES_HOURS="8760")  # default 24 h: a demo left open longer could not start the pump
@@ -480,6 +480,7 @@ def build():
 
 
 def main():
+    sys.stdout.reconfigure(errors="replace")      # Turkish letters on any console
     app, board = build()
     logging.getLogger("werkzeug").setLevel(logging.ERROR)
     logging.getLogger("app").setLevel(logging.WARNING)
