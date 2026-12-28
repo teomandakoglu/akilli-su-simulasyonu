@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Akıllı Su Simülasyonu</title>
+<style>
+  :root { --navy:#0B2E59; --blue:#1673C8; --water:#3A9BE8; --bg:#F2F6FA; --card:#fff; --line:#D7E1EC;
+          --muted:#55677D; --green:#2E7D4F; --red:#B3261E; --amber:#9A5B00; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; background:var(--bg); color:var(--navy); font-family:Arial, sans-serif; font-size:15px; }
+  header { display:flex; align-items:center; gap:14px; padding:12px 20px; background:var(--navy); color:#fff; }
+  header h1 { font-size:20px; margin:0; }
+  .badge { background:#FFD166; color:#3b2a00; font-weight:bold; font-size:12px; padding:4px 9px; border-radius:6px; }
+  header .grow { flex:1; }
+  main { max-width:1400px; margin:0 auto; padding:16px 20px; }
+  .layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(250px,31%); gap:12px; align-items:start; }
+  .side { display:grid; gap:12px; }
+  .lcd { background:#11161C; border-radius:8px; padding:10px; container-type:inline-size; }
+  .lcd pre { margin:0; background:#0B4FD6; color:#fff; border-radius:3px; padding:10px 0; text-align:center; line-height:1.55; min-height:calc(6.2em + 20px);
+             font:bold 7.2cqw/1.55 Menlo, Consolas, monospace; }
+  .lcd pre span { display:inline-block; width:20ch; text-align:left; }
+  .meas td, .meas th { text-align:right; } .meas td:first-child { text-align:left; color:var(--muted); } .meas td { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .tag { fill:#fff; stroke:var(--blue); stroke-width:2; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .card h2 { font-size:15px; margin:0 0 10px; }
+  .status { border-radius:12px; padding:12px 16px; font-size:18px; font-weight:bold; margin-bottom:12px; background:#DDF1E4; color:#1D5B37; }
+  .status small { display:block; font-weight:normal; font-size:14px; margin-top:3px; }
+  .status.bad { background:var(--red); color:#fff; }
+  .status.warn { background:#FFE9C2; color:#5c3a00; }
+  .status.off { background:#E3EAF1; color:var(--navy); }
+  svg { width:100%; height:auto; display:block; }
+  svg text { font-family:Arial, sans-serif; fill:var(--navy); }
+  .controls { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:12px; margin-top:12px; }
+  .seg { display:flex; border:1px solid var(--line); border-radius:9px; overflow:hidden; }
+  .seg button { flex:1; border:0; border-left:1px solid var(--line); background:#fff; padding:11px 3px; font:inherit; color:var(--navy); cursor:pointer; }
+  .seg button:first-child { border-left:0; }
+  .seg button[aria-pressed=true] { background:var(--blue); color:#fff; font-weight:bold; }
+  .seg.leak button[aria-pressed=true]:not(:first-child) { background:var(--red); }
+  .row { display:flex; gap:8px; }
+  .btn { flex:1; border:1px solid var(--blue); background:#fff; color:var(--blue); border-radius:9px; padding:11px 6px; font:inherit; font-weight:bold; cursor:pointer; }
+  .btn.main { background:var(--green); border-color:var(--green); color:#fff; }
+  .btn.small { flex:none; padding:7px 12px; border-color:#fff; background:transparent; color:#fff; text-decoration:none; }
+  button:focus-visible, a:focus-visible, select:focus-visible { outline:3px solid #FFD166; outline-offset:1px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th { text-align:left; color:var(--muted); font-weight:normal; padding:4px 6px 6px 0; border-bottom:1px solid var(--line); }
+  td { padding:6px 6px 6px 0; border-bottom:1px solid #EDF2F7; }
+  .ok { color:var(--green); font-weight:bold; } .no { color:var(--red); font-weight:bold; }
+  .score { font-size:14px; margin:8px 0 0; color:var(--muted); }
+  ul { list-style:none; margin:0; padding:0; font-size:14px; max-height:230px; overflow:auto; }
+  li { padding:5px 0; border-bottom:1px solid #EDF2F7; }
+  li time { color:var(--muted); margin-right:7px; font-variant-numeric:tabular-nums; }
+  .faults { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:12px; padding-top:12px; border-top:1px solid var(--line); }
+  .faults b { margin-right:4px; }
+  .faults button { border:1px solid var(--line); background:#fff; color:var(--navy); border-radius:9px; padding:8px 12px; font:inherit; cursor:pointer; }
+  .faults button[aria-pressed=true] { background:var(--amber); border-color:var(--amber); color:#fff; font-weight:bold; }
+  #rules button[aria-pressed=true] { background:var(--blue); border-color:var(--blue); }
+  .wide { margin-top:12px; }
+  .wide .head { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  .wide .head h2 { margin:0; flex:1; }
+  .big { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:12px; margin-top:10px; }
+  .big div { background:var(--bg); border-radius:10px; padding:10px 12px; font-size:14px; }
+  .big strong { display:block; font-size:25px; margin:2px 0; font-variant-numeric:tabular-nums; }
+  .big span { color:var(--muted); font-size:13px; }
+  select { font:inherit; color:var(--navy); padding:7px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  progress { width:100%; height:10px; margin-top:10px; accent-color:var(--blue); }
+  #testtable { margin-top:10px; } #testbody { overflow-x:auto; }
+  .note { color:var(--muted); font-size:13px; margin:10px 2px 0; line-height:1.4; }
+  #site p { margin:0; line-height:1.45; } #site .note { margin:8px 0 0; }
+  #siteform { display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; margin-top:12px; }
+  #siteform label { flex:1 1 210px; font-size:14px; }
+  #siteform input { display:block; width:100%; margin-top:4px; padding:10px; font:inherit; font-size:16px; color:var(--navy); border:1px solid #8FA3B8; border-radius:9px; }
+  #siteform .btn, #siteoff { flex:none; padding:11px 20px; }
+  input:focus-visible { outline:3px solid #FFD166; outline-offset:1px; }
+  #siteerror { margin-top:10px; }
+  #site .head a { color:var(--blue); font-weight:bold; }
+  @media (max-width:680px) { .layout { grid-template-columns:minmax(0,1fr); } }
+  @media (max-width:1180px) { .controls { grid-template-columns:minmax(0,1fr); } }
+  @media (max-width:560px) { .big { grid-template-columns:minmax(0,1fr); } header { flex-wrap:wrap; padding:10px 14px; } main { padding:12px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1 data-en="Smart Water Simulation">Akıllı Su Simülasyonu</h1>
+  <span class="badge" data-en="SIMULATION">SİMÜLASYON</span>
+  <span class="grow"></span>
+  <button class="btn small" id="lang">English</button>
+  <a class="btn small" id="siteopen" href="https://smart-water-conservation-system.onrender.com/login.html" target="su-takip" data-en="Open the website">Siteyi aç</a>
+</header>
+
+<main>
+  <div class="status off" id="status" role="status"></div>
+  <div class="layout">
+    <div class="card">
+      <svg viewBox="0 0 950 750" role="img" aria-label="Sanal düzenek">
+        <defs>
+          <path id="bottle" d="M622 292H662V304C664 322 714 340 714 376V548Q714 564 698 564H587Q571 564 571 548V376C571 340 620 322 622 304Z"/>
+          <clipPath id="tankclip"><use href="#bottle"/></clipPath>
+          <pattern id="wood" width="46" height="650" patternUnits="userSpaceOnUse"><rect width="46" height="650" fill="#E6D8C5"/>
+            <path d="M7 0V650M19 0V650M24 0V650M38 0V650" stroke="#D9C8B1" stroke-width="1.5"/></pattern>
+          <g id="clamp"><rect x="-6" y="-24" width="12" height="48" rx="4" fill="#A9B4BC" stroke="#7D8A93"/><circle cy="-18" r="2" fill="#5B666E"/><circle cy="18" r="2" fill="#5B666E"/></g>
+          <g id="flowsensor"><rect x="-17" y="-17" width="34" height="34" rx="9" fill="#1E242A"/><circle r="10" fill="#DDE3E8"/></g>
+        </defs>
+        <rect width="950" height="750" rx="10" fill="#EAEFF3"/>
+        <rect y="690" width="950" height="60" fill="#F2B892"/>
+        <rect x="210" y="40" width="590" height="650" rx="4" fill="url(#wood)" stroke="#BBA88E" stroke-width="2"/>
+        <g fill="#C62828"><path d="M318 672H382L396 716H372L356 694H344L328 716H304Z"/><path d="M688 672H752L766 716H742L726 694H714L698 716H674Z"/></g>
+
+        <!-- water falling into the container (behind the pipes) -->
+        <g stroke="#3A9BE8" stroke-linecap="round" stroke-dasharray="13 7" class="flow">
+          <path data-flow="leak" data-fall d="M168 190V682"/><path data-flow="tap" data-fall d="M104 484V682"/></g>
+
+        <!-- cables to the board -->
+        <g fill="none" stroke="#39434C" stroke-width="2.5" opacity=".55">
+          <path d="M236 428C260 500 380 500 440 440"/><path d="M533 604C533 540 510 520 500 456"/>
+          <path d="M676 196C600 190 530 250 520 324"/><path d="M750 184C650 250 560 240 540 324"/><path d="M588 640C540 610 560 500 540 456"/></g>
+
+        <!-- clear hoses, then the moving water in them -->
+        <g fill="none" stroke-linecap="butt" stroke-linejoin="round">
+          <g id="hoses"><path d="M588 552V604" stroke="#A9B9C6" stroke-width="20"/><path d="M588 552V604" stroke="#F5F9FC" stroke-width="15"/><path d="M566 663H507C420 660 285 610 268 440V104H766V258C766 312 740 326 716 326H686V384" stroke="#A9B9C6" stroke-width="20"/><path d="M566 663H507C420 660 285 610 268 440V104H766V258C766 312 740 326 716 326H686V384" stroke="#F5F9FC" stroke-width="15"/></g>
+          <g stroke="#3A9BE8" stroke-width="8" stroke-dasharray="15 9" class="flow">
+            <path data-flow="total" d="M588 556V600"/>
+            <path data-flow="total" d="M566 663H507C420 660 285 610 268 440V411"/>
+            <path data-flow="upper" d="M268 411V148"/>
+            <path data-flow="return" d="M268 148V104H766V258C766 312 740 326 716 326H686V384"/>
+          </g>
+        </g>
+
+        <!-- tank: a 5 L bottle hanging from the load cell -->
+        <g stroke-linejoin="round">
+          <rect x="678" y="132" width="32" height="166" rx="4" fill="#C62828"/><g fill="#7F1717"><circle cx="694" cy="142" r="3"/><circle cx="694" cy="288" r="3"/></g>
+          <rect x="650" y="186" width="54" height="18" rx="3" fill="#C9D1D7" stroke="#7D8A93"/>
+          <path d="M654 204V222Q654 240 638 240Q626 240 626 228" fill="none" stroke="#C62828" stroke-width="11" stroke-linecap="round"/>
+          <path d="M626 300L616 274L632 238H646L668 274L658 300" fill="none" stroke="#8A979F" stroke-width="8"/>
+          <path d="M626 300L616 274L632 238H646L668 274L658 300" fill="none" stroke="#fff" stroke-width="5"/>
+        </g>
+        <use href="#bottle" fill="#fff" fill-opacity=".45"/>
+        <g clip-path="url(#tankclip)"><rect id="tankwater" x="571" y="340" width="143" height="224" fill="#6FB9F0" fill-opacity=".72"/></g>
+        <use href="#bottle" fill="none" stroke="#5F7F99" stroke-width="3"/>
+        <rect x="624" y="280" width="36" height="16" rx="4" fill="#1F4FA8"/>
+        <text x="642" y="470" text-anchor="middle" font-size="26" font-weight="bold" id="tanktext"></text>
+        <text x="642" y="492" text-anchor="middle" font-size="14" data-en="5 L tank">5 L depo</text>
+
+        <!-- pump and pressure sensor -->
+        <rect x="560" y="654" width="20" height="18" fill="#8E9AA2"/>
+        <rect x="568" y="592" width="40" height="42" rx="6" fill="#1E242A"/><rect x="568" y="608" width="40" height="16" fill="#F0642D"/>
+        <circle cx="588" cy="661" r="29" fill="#1E242A" stroke="#1E242A" stroke-width="5" id="pumpring"/>
+        <g id="rotor" stroke="#fff" stroke-width="5" stroke-linecap="round"><path d="M588 645V677"/><path d="M572 661H604"/></g>
+        <text x="630" y="650" font-size="16" font-weight="bold" id="pumptext"></text>
+        <g fill="#8E9AA2" stroke="#6D7981"><rect x="511" y="650" width="44" height="26" rx="4"/><rect x="522" y="630" width="22" height="22" rx="3"/></g>
+        <rect x="525" y="604" width="16" height="28" rx="4" fill="#1E242A"/>
+
+        <!-- metal fittings and clamps -->
+        <g fill="#8E9AA2" stroke="#6D7981" stroke-linejoin="round">
+          <path d="M255 384H281V438H255V424H240V398H255Z"/><path d="M255 124H281V176H255V161H236V135H255Z"/>
+          <path d="M255 124V112Q255 91 276 91H300V117H281V124Z"/><path d="M738 91H758Q779 91 779 112V156H753V117H738Z"/><path d="M757 194H775V262H757Z"/></g>
+        <use href="#clamp" transform="translate(356 104)"/><use href="#clamp" transform="translate(716 104)"/>
+        <use href="#clamp" transform="translate(268 282) rotate(90)"/><use href="#clamp" transform="translate(302 556) rotate(65)"/><use href="#clamp" transform="translate(438 652) rotate(10)"/>
+
+        <!-- leak tap: upper branch, no sensor -->
+        <g fill="#FAFAFA" stroke="#9AA6AE" stroke-width="1.5"><rect x="178" y="139" width="60" height="18"/><path d="M158 134H180V190H158Z"/></g>
+        <rect id="leakhandle" x="128" y="122" width="46" height="9" rx="4" fill="#1E242A"/>
+        <text x="146" y="160" text-anchor="end" font-size="15" font-weight="bold" style="fill:#B3261E" data-en="Leak tap">Kaçak musluğu</text>
+        <text x="146" y="178" text-anchor="end" font-size="13" data-en="(no sensor)">(sensör yok)</text>
+        <!-- normal tap: lower branch, with flow sensor 1 -->
+        <g fill="#FAFAFA" stroke="#9AA6AE" stroke-width="1.5"><path d="M92 402H206V420H118V484H90V410Z"/></g>
+        <rect x="204" y="401" width="14" height="20" fill="#8E9AA2"/>
+        <rect id="taphandle" x="66" y="386" width="54" height="11" rx="5" fill="#1F5FC4"/><rect x="104" y="394" width="16" height="10" fill="#1F5FC4"/>
+        <use href="#flowsensor" transform="translate(228 411)"/>
+        <text x="82" y="446" text-anchor="end" font-size="15" font-weight="bold" data-en="Tap">Musluk</text>
+        <use href="#flowsensor" transform="translate(766 175)"/>
+
+        <!-- sensor values -->
+        <g font-size="14" text-anchor="middle">
+          <g transform="translate(352 411)"><rect class="tag" x="-62" y="-26" width="124" height="52" rx="8"/>
+            <text y="-7" data-en="Tap">Musluk</text><text y="15" font-weight="bold" font-size="17" id="s-t"></text></g>
+          <g transform="translate(278 636)"><rect class="tag" x="-62" y="-26" width="124" height="52" rx="8"/>
+            <text y="-7" data-en="Water flow rate">Su akış hızı</text><text y="15" font-weight="bold" font-size="17" id="s-m"></text></g>
+          <g transform="translate(872 175)"><rect class="tag" x="-62" y="-26" width="124" height="52" rx="8"/>
+            <text y="-7" data-en="Return line">Dönüş hattı</text><text y="15" font-weight="bold" font-size="17" id="s-r"></text></g>
+          <g transform="translate(446 580)"><rect class="tag" x="-56" y="-26" width="112" height="52" rx="8"/>
+            <text y="-7" data-en="Pressure">Basınç</text><text y="15" font-weight="bold" font-size="17" id="s-p"></text></g>
+          <g transform="translate(588 158)"><rect class="tag" x="-62" y="-26" width="124" height="52" rx="8"/>
+            <text y="-7" data-en="Load cell">Yük hücresi</text><text y="15" font-weight="bold" font-size="17" id="s-w"></text></g>
+        </g>
+
+        <!-- circuit board -->
+        <g transform="translate(436 324)"><rect width="124" height="132" rx="4" fill="#D9793A" stroke="#A85520" stroke-width="2"/>
+          <g fill="#2B6FD0"><rect x="8" y="6" width="20" height="12"/><rect x="32" y="6" width="20" height="12"/><rect x="56" y="6" width="20" height="12"/></g>
+          <rect x="84" y="24" width="32" height="26" rx="2" fill="#2E8B57"/><rect x="84" y="58" width="32" height="26" rx="2" fill="#1C5FB8"/>
+          <rect x="10" y="26" width="64" height="62" rx="4" fill="#17232E"/><rect x="24" y="32" width="36" height="24" rx="2" fill="#C9D1D7"/><circle id="led" cx="42" cy="74" r="6" fill="#7A8CA0"/>
+          <text x="62" y="106" text-anchor="middle" font-size="14" font-weight="bold" style="fill:#1b1005" data-en="Virtual ESP32">Sanal ESP32</text>
+          <text x="62" y="123" text-anchor="middle" font-size="12" style="fill:#1b1005" data-en="data every 2 s">2 sn'de bir veri</text></g>
+
+        <!-- container under the two taps -->
+        <rect id="contwater" x="72" y="688" width="122" height="0" fill="#6FB9F0" fill-opacity=".85"/>
+        <path d="M70 596V690H196V596" fill="none" stroke="#0B2E59" stroke-width="3"/>
+        <text x="133" y="720" text-anchor="middle" font-size="15" font-weight="bold" id="conttext"></text>
+      </svg>
+
+      <div class="controls">
+        <div><h2 data-en="Tap (normal use)">Musluk (normal kullanım)</h2>
+          <div class="seg" data-control="tap"><button data-v="0" data-en="Closed">Kapalı</button><button data-v="0.35" data-en="Slightly">Az</button><button data-v="0.65" data-en="Half">Yarım</button><button data-v="1" data-en="Full">Tam</button></div></div>
+        <div><h2 data-en="Leak tap">Kaçak musluğu</h2>
+          <div class="seg leak" data-control="leak"><button data-v="0" data-en="Closed">Kapalı</button><button data-v="0.15" data-en="Drip">Damla</button><button data-v="0.5" data-en="Medium">Orta</button><button data-v="1" data-en="Large">Büyük</button></div></div>
+        <div><h2 data-en="Rig">Düzenek</h2>
+          <div class="row"><button class="btn main" id="restart" data-en="Reset and start">Hazırla ve başlat</button><button class="btn" id="refill" data-en="Pour water back">Suyu depoya dök</button></div></div>
+      </div>
+      <div class="faults" id="faults"><b data-en="Cause a fault:">Arıza çıkar:</b>
+        <button data-fault="pressure" data-en="Pressure sensor unplugged">Basınç sensörü koptu</button>
+        <button data-fault="scale" data-en="Scale broken">Terazi bozuldu</button>
+        <button data-fault="pump" data-en="Pump gives no water">Pompa su basmıyor</button></div>
+      <div class="faults" id="rules"><b data-en="Alarm rule:">Alarm kuralı:</b>
+        <button data-rules="new" data-en="New (our proposal)">Yeni (önerimiz)</button>
+        <button data-rules="team" data-en="Old (in the team's code now)">Eski (ekibin şu anki kodu)</button></div>
+    </div>
+    <div class="side">
+      <div class="card"><h2 data-en="The board's screen">Kartın ekranı</h2><div class="lcd"><pre id="lcd"></pre></div></div>
+      <div class="card"><h2 data-en="Measurements">Ölçümler</h2>
+        <table class="meas"><thead><tr><th></th><th data-en="Real">Gerçek</th><th data-en="What the system sees">Sistemin gördüğü</th></tr></thead><tbody id="meas"></tbody></table>
+        <p class="note" data-en="The tap sensor sits on the branch of the tap, so it shows 0 while the tap is closed. The water flow rate is all the water moving in the line (tap + return line); the website shows the same. There is no sensor on the leak line; the server calculates the amount from the tank weight and the pressure.">Musluk sensörü musluğun kolunda, bu yüzden musluk kapalıyken 0 gösterir. Su akış hızı hatta dönen bütün sudur (musluk + dönüş hattı); sitede de bu görünür. Kaçak hattında sensör yok; miktarı sunucu, depo ağırlığından ve basınçtan hesaplar.</p></div>
+      <div class="card"><h2 data-en="What happened">Olaylar</h2><ul id="events"></ul></div>
+    </div>
+  </div>
+
+    <div class="card wide" id="site">
+      <div class="head"><h2 data-en="See it on the website, in your own account">Sitede kendi hesabında gör</h2>
+        <button class="btn" id="siteoff" type="button" hidden></button></div>
+      <p id="sitetext" role="status"></p>
+      <progress id="sitebar" max="1" hidden></progress>
+      <p id="siteerror" class="no" role="alert" hidden></p>
+      <form id="siteform">
+        <label><span data-en="E-mail of your website account">Sitedeki hesabının e-postası</span><input id="email" type="email" autocomplete="username" required></label>
+        <label><span data-en="Password of your website account">Sitedeki hesabının şifresi</span><input id="password" type="password" autocomplete="current-password" required></label>
+        <button class="btn main" id="siteon" data-en="Connect">Bağlan</button>
+      </form>
+      <p class="note" id="sitenote"></p>
+    </div>
+
+    <div class="card wide">
+      <div class="head"><h2 data-en="How much water is saved?">Ne kadar su kurtardık?</h2>
+        <label><span data-en="If nobody noticed the leak for">Kaçak şu kadar fark edilmeseydi:</span>
+          <select id="hours"><option value="0.1666667" data-en="10 minutes">10 dakika</option><option value="1" selected data-en="1 hour">1 saat</option><option value="8" data-en="8 hours (one night)">8 saat (bir gece)</option></select></label></div>
+      <div class="big">
+        <div><b data-en="With the system">Sistem varken</b><strong id="l-with"></strong><span id="l-with-n"></span></div>
+        <div><b data-en="Without the system">Sistem olmasaydı</b><strong id="l-without"></strong><span id="l-without-n"></span></div>
+        <div><b data-en="Saved">Kurtarılan su</b><strong id="l-saved"></strong><span id="l-saved-n"></span></div>
+      </div>
+    </div>
+
+    <div class="card wide"><h2 data-en="Test record">Deneme kaydı</h2>
+        <table><thead><tr><th data-en="Trial">Deneme</th><th data-en="Real flow">Gerçek akış</th><th data-en="Alarm">Alarm</th><th data-en="Time">Süre</th><th data-en="Result">Sonuç</th></tr></thead><tbody id="trials"></tbody></table>
+        <p class="score" id="score"></p></div>
+
+    <div class="card wide">
+      <div class="head"><h2 data-en="Automatic test: old and new rule, 11 situations, 6 runs each">Otomatik test: eski ve yeni kural, 11 durum, her biri 6 kez</h2>
+        <button class="btn main" id="test" style="flex:none;padding:10px 18px"></button></div>
+      <p class="score" id="testnote"></p>
+      <div id="testbody" hidden>
+        <progress id="testbar"></progress>
+        <div class="big">
+          <div><b data-en="K1: accuracy">K1: doğruluk</b><strong id="k1"></strong><span id="k1-n"></span></div>
+          <div><b data-en="K2: false alarm rate">K2: yanlış alarm oranı</b><strong id="k2"></strong><span id="k2-n"></span></div>
+          <div><b data-en="Pump stopped for nothing">Pompa boşuna durdu</b><strong id="k3"></strong><span data-en="in runs without a leak">kaçak olmayan denemelerde</span></div>
+        </div>
+        <table id="testtable"><thead><tr><th data-en="Situation">Durum</th><th data-en="Leak?">Kaçak var mı?</th><th data-en="Alarm, old rule">Alarm, eski kural</th><th data-en="Alarm, new rule">Alarm, yeni kural</th><th data-en="Pump stopped">Pompa durdu</th><th data-en="Typical time">Tipik süre</th><th data-en="Result, new rule">Sonuç, yeni kural</th></tr></thead><tbody id="testrows"></tbody></table>
+      </div>
+    </div>
+    <p class="note" data-en="Real: the team's server code and website. The new alarm rule is our proposal and is not in the team's code yet. Simulated: water, pump, sensors and the ESP32. The results are not measurements of the real rig.">Gerçek olan: ekibin sunucu kodu ve web sitesi. Yeni alarm kuralı bizim önerimiz, ekibin kodunda henüz yok. Simüle edilen: su, pompa, sensörler ve ESP32. Buradaki sonuçlar gerçek düzeneğin ölçümü değildir.</p>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let lang = localStorage.getItem("lang") === "en" ? "en" : "tr";
+const T = (tr, en) => lang === "en" ? en : tr;
+const num = (x, d = 1) => (x ?? 0).toLocaleString(T("tr-TR", "en-US"), {minimumFractionDigits: d, maximumFractionDigits: d});
+localStorage.setItem("lang", lang);
+for (const el of document.querySelectorAll("[data-en]")) el.dataset.tr = el.textContent;
+
+function translate() {
+  document.documentElement.lang = lang;
+  for (const el of document.querySelectorAll("[data-en]")) el.textContent = el.dataset[lang];
+  $("lang").textContent = T("English", "Türkçe");
+}
+$("lang").onclick = () => { lang = T("en", "tr"); localStorage.setItem("lang", lang); translate(); if (state) draw(state); };
+
+const ALERTS = {
+  LEAK_DETECTED: ["Kaçak var", "Leak detected"], LEAK_SUSPECTED: ["Kaçak olabilir", "Possible leak"],
+  NIGHT_FLOW: ["Gece su akışı", "Water use at night"], CONTINUOUS_FLOW: ["Uzun süren akış", "Long continuous flow"],
+  BURST_HIGH_FLOW: ["Çok yüksek akış", "Very high flow"], PRESSURE_DROP: ["Basınç düştü", "Pressure drop"]};
+const NOTICES = {
+  PUMP_NO_PRESSURE: ["Pompa su basmıyor", "The pump gives no water", "Pompa korunmak için durduruldu.", "The pump was stopped to protect it."],
+  PUMP_LOCAL_STOP: ["Pompa su basmıyor", "The pump gives no water", "Kart, pompayı korumak için durdurdu.", "The board stopped the pump to protect it."],
+  TANK_LOW: ["Depo neredeyse boş", "Tank almost empty", "Pompa susuz çalışmasın diye durduruldu.", "The pump was stopped before it runs dry."],
+  PRESSURE_SENSOR_FAULT: ["Basınç sensörü arızalı", "Pressure sensor fault", "Sistem arızayı fark etti.", "The system noticed the fault."],
+  LOAD_CELL_FAULT: ["Terazi arızalı", "Scale fault", "Sistem arızayı fark etti.", "The system noticed the fault."]};
+const FAULT_NAMES = {pressure: ["Basınç sensörü", "Pressure sensor"], scale: ["Terazi", "Scale"], pump: ["Pompa", "Pump"]};
+const SCENES = {
+  pump_only: ["Musluklar kapalı", "All taps closed"], tap_half: ["Musluk yarım açık", "Tap half open"], tap_full: ["Musluk tam açık", "Tap fully open"],
+  tap_barely_open: ["Musluk çok az açık", "Tap only just open"], night_pump_only: ["Gece, musluklar kapalı", "Night, all taps closed"],
+  night_tap_1min: ["Gece, musluk 1 dakika açık", "Night, tap open for 1 minute"], leak_full: ["Büyük kaçak", "Large leak"], leak_half: ["Orta kaçak", "Medium leak"],
+  leak_drip: ["Damla kaçak", "Drip"], leak_during_tap: ["Musluk açıkken büyük kaçak", "Large leak while the tap is open"], night_leak: ["Gece büyük kaçak", "Large leak at night"]};
+const notice = type => NOTICES[type] || [type, type, "", ""];
+const alertName = type => T(...(ALERTS[type] || [type, type]));
+
+let state = null, flows = {};
+async function send(body) {
+  const r = await fetch("/duzenek/ayar", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  if (r.ok) draw(await r.json());
+}
+for (const seg of document.querySelectorAll("[data-control]"))
+  seg.onclick = e => { const b = e.target.closest("button"); if (b) send({[seg.dataset.control]: +b.dataset.v}); };
+$("restart").onclick = () => send({restart: true});
+$("refill").onclick = () => send({refill: true});
+$("faults").onclick = e => { const b = e.target.closest("button"); if (b) send({fault: b.dataset.fault, on: b.getAttribute("aria-pressed") !== "true"}); };
+$("rules").onclick = e => { const b = e.target.closest("button"); if (b) send({rules: b.dataset.rules}); };
+$("test").onclick = () => send({test: true});
+$("siteform").onsubmit = e => {
+  e.preventDefault();
+  send({connect: {email: $("email").value, password: $("password").value}});
+  $("password").value = "";
+};
+$("siteoff").onclick = () => send({site_on: ["paused", "idle"].includes(state.site.status)});
+$("hours").onchange = () => state && drawLoss(state);
+
+function setStatus(kind, title, detail) {
+  const s = $("status"), html = `${title}<small>${detail}</small>`;
+  if (s.dataset.html !== html) { s.dataset.html = html; s.innerHTML = html; }
+  s.className = "status " + kind;
+}
+function eventText(e) {
+  const flow = num(e.flow) + T(" L/dk", " L/min");
+  switch (e.kind) {
+    case "tap": return e.open ? T(`Musluk açıldı (${flow})`, `Tap opened (${flow})`) : T("Musluk kapandı", "Tap closed");
+    case "leak": return e.open ? T(`Kaçak başladı (${flow})`, `Leak started (${flow})`) : T("Kaçak kapandı", "Leak closed");
+    case "refill": return T("Kaptaki su depoya döküldü", "Water poured back into the tank");
+    case "dry_run": return T("Su gelmiyor: kart pompayı durdurdu", "No water: the board stopped the pump");
+    case "fault": { const n = T(...FAULT_NAMES[e.name]); return e.on ? T("Arıza çıkarıldı: ", "Fault caused: ") + n : T("Arıza giderildi: ", "Fault repaired: ") + n; }
+    case "notice": return T("Sunucu uyardı: ", "Server alert: ") + T(...notice(e.type));
+    case "alarm": return T("Sunucu uyardı: ", "Server alert: ") + alertName(e.type) + (e.delay ? T(` (${num(e.delay)} sn sonra)`, ` (after ${num(e.delay)} s)`) : "");
+    case "pump": if (e.site && !e.auto) return e.on ? T("Pompa web sitesinden çalıştırıldı", "Pump started from the website") : T("Pompa web sitesinden durduruldu", "Pump stopped from the website");
+      return e.on ? T("Pompa çalıştı", "Pump started") : e.auto ? T("Sunucu pompayı durdurdu", "Server stopped the pump") : T("Pompa elle durduruldu", "Pump stopped by hand");
+  }
+  return e.kind;
+}
+const litres = x => num(x, x < 10 ? 2 : 1) + " L";
+function drawLoss(s) {
+  const l = s.loss, hours = +$("hours").value, set = (id, v, n) => { $(id).textContent = v; $(id + "-n").textContent = n; };
+  if (!l) return ["l-with", "l-without", "l-saved"].forEach(id => set(id, "–", id === "l-with" ? T("Bir kaçak açın.", "Open a leak.") : ""));
+  const without = l.flow * hours * 60;
+  set("l-with", litres(l.lost_l), ["leak", "tank", "pump"].includes(l.ended) ? T("pompa durana kadar akan", "until the pump stopped") : l.open ? T("akmaya devam ediyor", "still running") : T("kaçak kapanana kadar akan", "until the leak was closed"));
+  set("l-without", litres(without), num(l.flow) + T(" L/dk hızla", " L/min all the time"));
+  set("l-saved", l.stopped ? litres(Math.max(0, without - l.lost_l)) : "–", l.stopped ? T("hesaplanan değer", "calculated value")
+    : l.ended ? (l.alert ? T("Sistem uyardı ama pompayı bu yüzden durdurmadı.", "The system warned, but did not stop the pump for it.") : T("Sistem bu kaçağı bulamadı.", "The system did not find this leak."))
+        + (l.ended === "tank" ? T(" Pompa, depo boşaldığı için durdu.", " The pump stopped because the tank ran low.") : l.ended === "pump" ? T(" Pompa başka nedenle durdu.", " The pump stopped for another reason.") : "")
+    : l.alert ? T("Sistem uyardı, kapatmak size kaldı.", "The system warned; closing it is up to you.") : T("Sistem kaçağı bulup pompayı durdurursa hesaplanır.", "Calculated when the system finds the leak and stops the pump."));
+}
+function drawTest(t) {
+  const started = t.running || t.done > 0;
+  $("test").disabled = t.running;
+  $("test").textContent = t.running ? `${t.done} / ${t.total}` : started ? T("Tekrar çalıştır", "Run again") : T("Testi başlat", "Start the test");
+  $("testnote").textContent = t.failed ? T("Test yarıda kaldı, tekrar çalıştırın.", "The test stopped early, run it again.")
+    : t.running ? T("Her durum ekibin sunucu kodundan geçiyor...", "Every situation goes through the team's server code...")
+    : started ? T("Simülasyon sonucu, yüzdeler seçilen durumlara bağlı. Yeni kuralın sınırı: az açık bırakılan musluk yaklaşık 75 saniyeyi geçerse yine yanlış uyarı verir.", "Simulation result, the percentages depend on the chosen situations. Limit of the new rule: a tap left slightly open for more than about 75 seconds still gives a false alarm.")
+    : T("Her kuralı 66 kez dener, doğruluğu ve yanlış alarmı karşılaştırır. Yaklaşık 15 saniye sürer.", "Tries each rule 66 times and compares accuracy and false alarms. Takes about 15 seconds.");
+  $("testbody").hidden = !started;
+  $("testbar").max = t.total; $("testbar").value = t.done; $("testbar").hidden = !t.running;
+  const pct = x => t.running || x == null ? "–" : T("%" + num(100 * x), num(100 * x) + " %");
+  const k = t.score;
+  $("k1").textContent = pct(k.accuracy); $("k1").className = t.running ? "" : k.accuracy >= 0.9 ? "ok" : "no";
+  $("k2").textContent = pct(k.false_alarm_rate); $("k2").className = t.running ? "" : k.false_alarm_rate <= 0.05 ? "ok" : "no";
+  const was = x => T("eski kural: ", "old rule: ") + pct(x);
+  $("k1-n").textContent = was(t.old_score.accuracy) + T(" · hedef: en az %90", " · target: at least 90 %");
+  $("k2-n").textContent = was(t.old_score.false_alarm_rate) + T(" · hedef: en fazla %5", " · target: at most 5 %");
+  $("k3").textContent = t.running ? "–" : k.false_pump_stops + T(" kez", " times");
+  $("testrows").innerHTML = t.table.map(r => {
+    const good = r.label === "leak" ? r.alerts : r.runs - r.alerts, old = r.label === "leak" ? r.old_alerts : r.old_runs - r.old_alerts;
+    return `<tr><td>${T(...SCENES[r.scenario])}</td><td>${r.label === "leak" ? T("Var", "Yes") : T("Yok", "No")}</td><td class="${old === r.old_runs ? "" : "no"}">${r.old_alerts} / ${r.old_runs}</td><td>${r.alerts} / ${r.runs}</td><td>${r.stops} / ${r.runs}</td>
+      <td>${r.delay ? num(r.delay, 0) + T(" sn", " s") : "–"}</td><td class="${good === r.runs ? "ok" : "no"}">${r.runs ? `${good} / ${r.runs} ` + T("doğru", "correct") : ""}</td></tr>`; }).join("");
+}
+const SITE_ERRORS = {
+  login: ["E-posta veya şifre yanlış. Bu site için bir hesabın yoksa önce kayıt ol.", "Wrong e-mail or password. If you have no account on the website yet, sign up first."],
+  server: ["Siteye ulaşılamadı. İnterneti kontrol edip tekrar dene.", "The website could not be reached. Check the internet connection and try again."],
+  removed: ["Sanal cihaz hesabından silinmiş veya anahtarı değişmiş. Tekrar bağlan.", "The virtual device was deleted from your account or its key was changed. Connect again."],
+  calibration: ["Kaçak ayarı tamamlanamadı. Tekrar bağlan.", "The leak calibration did not finish. Connect again."],
+  refused: ["Site isteği kabul etmedi. Tekrar dene.", "The website refused the request. Try again."]};
+function drawSite(w) {
+  const busy = ["connecting", "calibrating"].includes(w.status), linked = ["waiting", "on", "offline", "paused", "idle"].includes(w.status);
+  const off = ["paused", "idle"].includes(w.status), who = w.account || "";
+  $("sitetext").textContent = {
+    none: T("Bağlanınca simülasyonun verileri canlı sitede, yalnızca senin hesabında görünür.", "After connecting, the data of the simulation appears on the live website, only in your account."),
+    connecting: T("Siteye giriş yapılıyor. Sunucu uykudaysa bir dakika sürebilir.", "Signing in to the website. If the server is asleep, this can take a minute."),
+    calibrating: T("Sanal cihaz eklendi, kaçak ayarı yapılıyor. Yaklaşık yarım dakika sürer.", "The virtual device was added. Leak calibration is running, about half a minute."),
+    waiting: T(`${who} hesabına bağlanılıyor.`, `Connecting to the account ${who}.`),
+    on: T(`Bağlı. Veriler ${who} hesabına gidiyor.`, `Connected. The data goes to the account ${who}.`),
+    offline: T("Siteye şu an ulaşılamıyor, tekrar deneniyor. Simülasyon çalışmaya devam ediyor.", "The website cannot be reached right now, trying again. The simulation keeps running."),
+    paused: T(`Gönderme kapalı. Hesap: ${who}`, `Sending is off. Account: ${who}`),
+    idle: T("Simülasyon 2 saattir kullanılmadığı için gönderme durdu.", "Sending stopped because the simulation was not used for 2 hours.")}[w.status];
+  if (w.old && linked) $("sitetext").textContent += T(" Kaçak ayarını yenilemek için bir kez daha giriş yap.", " Sign in once more to renew the leak calibration.");
+  $("sitebar").hidden = w.status !== "calibrating"; $("sitebar").value = w.progress;
+  $("siteform").hidden = busy || (linked && !(off && w.error) && !w.old);
+  $("siteoff").hidden = !linked;
+  $("siteoff").textContent = off ? T("Göndermeye devam et", "Resume sending") : T("Göndermeyi durdur", "Stop sending");
+  const error = w.error && w.status !== "offline" && !busy ? T(...SITE_ERRORS[w.error]) : "";
+  if ($("siteerror").textContent !== error) $("siteerror").textContent = error;
+  $("siteerror").hidden = !error;
+  const html = !linked ? T(`Hesabın yoksa önce <a href="${w.url}/login.html" target="_blank" rel="noopener">sitede kayıt ol</a>. Şifren kaydedilmez, yalnızca bir kez giriş için ekibin sunucusuna gönderilir. Veriler ekibin veritabanına, senin hesabına yazılır.`,
+      `No account yet? <a href="${w.url}/login.html" target="_blank" rel="noopener">Sign up on the website</a> first. Your password is not stored; it is sent once to the team's server to sign in. The data is written to the team's database, under your account.`)
+    : T("Görmek için sağ üstteki \"Siteyi aç\"a basıp aynı hesapla giriş yap. Site ekibin kendi alarm kuralını kullanır, bu yüzden az açık musluk orada uyarı verebilir.", "To see it, press \"Open the website\" at the top right and sign in with the same account. The website uses the team's own alarm rule, so a slightly open tap can give an alert there.")
+      + (w.hidden_by ? T(" Dikkat: site hesaptaki yalnızca ilk cihazı gösterir ve bu hesapta daha önce eklenmiş başka bir cihaz var. Başka bir hesap kullan.", " Note: the website shows only the first device of an account, and this account already has another one. Use a different account.") : "");
+  if ($("sitenote").dataset.html !== html) { $("sitenote").dataset.html = html; $("sitenote").innerHTML = html; }
+  $("siteopen").href = w.url + (linked ? "/live.html" : "/login.html");
+}
+function draw(s) {
+  state = s;
+  drawSite(s.site);
+  drawLoss(s); drawTest(s.test);
+  for (const b of document.querySelectorAll("[data-fault]")) b.setAttribute("aria-pressed", s.faults[b.dataset.fault]);
+  for (const b of document.querySelectorAll("[data-rules]")) b.setAttribute("aria-pressed", s.rules === b.dataset.rules);
+  const f = s.true;
+  flows = {tap: f.tap, leak: f.leak, return: f.return, upper: f.leak + f.return, total: f.tap + f.leak + f.return};
+  for (const p of document.querySelectorAll("[data-flow]")) {
+    const q = flows[p.dataset.flow];
+    p.style.visibility = q > 0.01 ? "visible" : "hidden";
+    if ("fall" in p.dataset) p.setAttribute("stroke-width", Math.min(12, 2 + 2.4 * q));
+  }
+  const h = 224 * Math.min(1, s.tank_l / s.tank_max_l);
+  $("tankwater").setAttribute("y", 564 - h); $("tankwater").setAttribute("height", h);
+  $("tanktext").textContent = num(s.tank_l) + " L";
+  const c = Math.min(84, 84 * s.container_l / s.tank_max_l);
+  $("contwater").setAttribute("y", 688 - c); $("contwater").setAttribute("height", c);
+  $("conttext").textContent = T("Su kabı: ", "Container: ") + num(s.container_l) + " L";
+  $("pumptext").textContent = s.pump_on ? T("Pompa çalışıyor", "Pump running") : T("Pompa durdu", "Pump stopped");
+  $("pumpring").setAttribute("stroke", s.pump_on ? "#3FBF75" : "#E0483E");
+  $("led").setAttribute("fill", s.online ? "#5EE08A" : "#7A8CA0");
+  const unit = T(" L/dk", " L/min"), r = s.reading;
+  $("s-p").textContent = s.faults.pressure ? T("arızalı", "fault") : num(r.pressure, 2) + " bar"; $("s-p").style.fill = s.faults.pressure ? "#B3261E" : "";
+  $("s-w").textContent = r.tank_weight_g == null ? T("arızalı", "fault") : num(r.tank_weight_g / 1000) + " kg"; $("s-w").style.fill = s.faults.scale ? "#B3261E" : "";
+  const turn = (id, open, x, y) => $(id).setAttribute("transform", `rotate(${90 * (1 - open)} ${x} ${y})`);   // handle along the pipe = open
+  turn("taphandle", s.tap, 112, 391); turn("leakhandle", s.leak, 169, 126);
+  $("lcd").innerHTML = s.lcd.map(t => `<span>${t || " "}</span>`).join("\n");
+  const dash = T("sensör yok", "no sensor"), line = num((r.tap_flow_lpm || 0) + (r.return_flow_lpm || 0)) + unit;   // both sensors together
+  $("s-m").textContent = line;
+  $("meas").innerHTML = [
+    [T("Basınç", "Pressure"), num(f.pressure, 2) + " bar", r.pressure_fault ? dash : num(r.pressure, 2) + " bar"],
+    [T("Su akış hızı", "Water flow rate"), num(f.tap + f.leak + f.return) + unit, line],
+    [T("Musluk", "Tap"), num(f.tap) + unit, num(r.tap_flow_lpm) + unit],
+    [T("Dönüş hattı", "Return line"), num(f.return) + unit, num(r.return_flow_lpm) + unit],
+    [T("Depo", "Tank"), num(s.tank_l) + " L", r.tank_weight_g == null ? T("okunmuyor", "no reading") : num(r.tank_weight_g / 1000) + " L"],
+    [T("Kaçak", "Leak"), num(f.leak) + unit, s.leak_seen == null ? T("bilinmiyor", "unknown") : num(s.leak_seen) + unit],
+  ].map(([a, b, c]) => `<tr><td>${a}</td><td>${b}</td><td>${c}</td></tr>`).join("");
+  $("s-t").textContent = num(r.tap_flow_lpm) + unit; $("s-r").textContent = num(r.return_flow_lpm) + unit;
+  for (const seg of document.querySelectorAll("[data-control]"))
+    for (const b of seg.children) b.setAttribute("aria-pressed", +b.dataset.v === s[seg.dataset.control]);
+
+  const low = s.events.find(e => e.kind === "pump");
+  if (s.alarm) {
+    const late = s.alarm.delay ? T(` Kaçak başladıktan ${num(s.alarm.delay)} saniye sonra bulundu.`, ` Found ${num(s.alarm.delay)} seconds after the leak started.`) : "";
+    const stopped = s.pump_on ? T("Pompa çalışmaya devam ediyor.", "The pump keeps running.") : T("Pompa otomatik durduruldu.", "The pump was stopped automatically.");
+    setStatus(s.alarm.severity === "critical" ? "bad" : "warn", alertName(s.alarm.type), stopped + late);
+  } else if (s.notice) {
+    const n = notice(s.notice.type);
+    setStatus(s.notice.severity === "critical" ? "bad" : "warn", T(n[0], n[1]), T(n[2], n[3]) + (s.pump_on ? T(" Pompa çalışmaya devam ediyor.", " The pump keeps running.") : T(" Tekrar denemek için \"Hazırla ve başlat\"a basın.", " Press \"Reset and start\" to try again.")));
+  } else if (!s.pump_on) {
+    setStatus("off", T("Pompa kapalı", "Pump is off"), low && !low.on && low.auto
+      ? T("Sunucu durdurdu (depo azaldı veya basınç yok). \"Hazırla ve başlat\"a basın.", "Stopped by the server (tank low or no pressure). Press \"Reset and start\".")
+      : T("Başlamak için \"Hazırla ve başlat\"a basın.", "Press \"Reset and start\" to begin."));
+  } else if (s.leak) setStatus("off", T("Kaçak açık, sistem ölçüyor", "Leak is open, the system is measuring"), T("Henüz uyarı yok.", "No alert yet."));
+  else setStatus("", T("Her şey normal", "Everything is normal"), s.tap ? T("Musluk açık, uyarı yok.", "The tap is open, no alert.") : T("Su depoya geri dönüyor.", "Water returns to the tank."));
+
+  $("trials").innerHTML = s.trials.map(t => `<tr><td>${t.label === "leak" ? T("Kaçak", "Leak") : T("Normal kullanım", "Normal use")}</td><td>${num(t.flow)}${unit}</td>
+    <td>${t.alert ? alertName(t.type) : T("Yok", "None")}</td><td>${t.delay && t.label === "leak" ? num(t.delay) + T(" sn", " s") : "–"}</td>
+    <td class="${t.correct ? "ok" : "no"}">${t.correct ? T("Doğru", "Correct") : t.label === "leak" ? T("Kaçırdı", "Missed") : T("Yanlış alarm", "False alarm")}</td></tr>`).join("")
+    || `<tr><td colspan="5">${T("Henüz deneme yok. Bir musluk açın.", "No trials yet. Open a tap.")}</td></tr>`;
+  const k = s.score;
+  $("score").textContent = k.runs ? T(`${k.runs} denemenin ${k.correct} tanesi doğru. ${k.alarms} alarmın ${k.false} tanesi yanlış.`,
+    `${k.correct} of ${k.runs} trials correct. ${k.false} of ${k.alarms} alarms false.`) : "";
+  $("events").innerHTML = s.events.map(e => `<li><time>${e.time}</time>${eventText(e)}</li>`).join("");
+}
+async function poll() {
+  try { const r = await fetch("/duzenek/durum"); draw(await r.json()); }
+  catch { setStatus("off", T("Program kapalı", "The program is not running"), T("Baslat.command dosyasını açın.", "Open Baslat.command.")); }
+  setTimeout(poll, 500);
+}
+let last = performance.now(), angle = 0;
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function animate(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  for (const p of document.querySelectorAll("[data-flow]")) {
+    p._o = (p._o || 0) - dt * ("fall" in p.dataset ? 150 : 14 * (flows[p.dataset.flow] || 0));
+    p.setAttribute("stroke-dashoffset", p._o);
+  }
+  if (state && state.pump_on) { angle = (angle + dt * 300) % 360; $("rotor").setAttribute("transform", `rotate(${angle} 588 661)`); }
+  requestAnimationFrame(animate);
+}
+translate(); poll(); if (!still) requestAnimationFrame(animate);
+</script>
+</body>
+</html>

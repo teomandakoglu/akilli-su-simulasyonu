@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+.env
+# key of the virtual device on the website: never share
+.site_baglantisi.json
